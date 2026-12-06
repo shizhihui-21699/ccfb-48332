@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>古籍对勘工作台 · 异文校勘</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="seal" aria-hidden="true">校<br>勘</span>
+    <div class="brand-text">
+      <h1>古籍对勘工作台</h1>
+      <p>各本录文逐字对齐 · 异体避讳先归并 · 异文点选取舍 · 生成校勘记</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <label class="title-field">篇目
+      <input id="titleInput" type="text" value="云壑草堂记" autocomplete="off">
+    </label>
+    <button id="loadSampleBtn" class="btn ghost" type="button">载入虚构样例</button>
+    <button id="runBtn" class="btn primary" type="button">开始对勘</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ============ 第一步：录文 ============ -->
+  <section class="panel setup-panel" id="setupSection">
+    <div class="panel-head">
+      <div>
+        <h2>一、录入各本录文</h2>
+        <p class="panel-sub">把四五个版本的录文分别贴入卡片。点卡片上的「底」选定底本（默认第一本）。录文中遇到避讳缺笔，可在字后加 <code>〔缺笔〕</code> 标记，如 <code>玄〔缺笔〕</code>。</p>
+      </div>
+      <div class="setup-tools">
+        <label class="chk"><input type="checkbox" id="optPunctNav"> 标点差异也可逐处取舍</label>
+        <button id="addVersionBtn" class="btn small" type="button">＋ 添加版本</button>
+      </div>
+    </div>
+    <div id="versionCards" class="version-grid"></div>
+    <details class="policy-help">
+      <summary>出校分寸与归并规则（本工作台的默认主张，可逐处改判）</summary>
+      <div class="help-body">
+        <p><strong>先归并、不算异文：</strong>异体字/俗字（峯＝峰、羣＝群、谿＝溪、竒＝奇、暎＝映、竝＝并…）、避讳改字（宋讳玄→元、恒→常、祯→真、桓→亘；清讳弘→宏等）与避讳缺笔、繁简字形差异，对齐时自动归为同一字，只在网格中以青色「归并」标出并汇入台账，<strong>不进校勘记正条</strong>。规则表在 <code>collation/normalize.py</code>，可自行扩充。</p>
+        <p><strong>真异文必出校：</strong>义有出入的改字（如「松声／松涛」）、脱文、衍文、两字倒文（「朝夕／夕朝」）、整段错简，默认出校，校勘者在右栏点选所从之本。</p>
+        <p><strong>标点句读：</strong>全半角与引号类等价自动通同；仅句读位置不同（如「，／；」）默认不出校，可勾选上方选项后逐处改判。</p>
+        <p><strong>错简处理：</strong>先按整段内容签名做段落锚点配对，某本整段移置时仍按内容归位对齐，并单独出具错简条；对齐列序始终依底本。</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 第二步：对勘结果 ============ -->
+  <section id="resultSection" hidden>
+
+    <div class="stats-bar" id="statsBar" aria-live="polite"></div>
+    <div id="disloBox" class="dislo-box"></div>
+
+    <div class="workspace">
+      <section class="panel grid-panel">
+        <div class="panel-head compact">
+          <h2>二、逐字对勘表 <span class="hint">（点击任意异文列，在右栏取舍）</span></h2>
+          <div class="grid-toggles">
+            <label class="chk"><input type="checkbox" id="onlySitesChk"> 仅看校点列</label>
+            <label class="chk"><input type="checkbox" id="showMergedChk" checked> 显示归并列</label>
+          </div>
+        </div>
+        <div class="legend" id="legendBar">
+          <span class="lg lg-equal">同文</span>
+          <span class="lg lg-merged">归并（异体/避讳/繁简）</span>
+          <span class="lg lg-diff">异文</span>
+          <span class="lg lg-gap">脱/衍空位</span>
+          <span class="lg lg-swap">倒文</span>
+          <span class="lg lg-missing">缺笔</span>
+        </div>
+        <div class="grid-scroll" id="gridScroll">
+          <table class="align-grid" id="alignGrid"></table>
+        </div>
+        <div class="grid-foot">
+          <span id="gridCount"></span>
+          <span class="kbd-hint">快捷键：← → 切换校点</span>
+        </div>
+      </section>
+
+      <aside class="panel inspector" id="inspector" aria-label="校点取舍面板"></aside>
+    </div>
+
+    <!-- ============ 第三步：校勘记 ============ -->
+    <section class="panel record-panel">
+      <div class="panel-head">
+        <h2>三、校勘记与校定正文</h2>
+        <div class="record-tools">
+          <label class="chk"><input type="checkbox" id="optAppendixChk" checked> 附归并台账</label>
+          <label class="chk"><input type="checkbox" id="optNormalizeChk" checked> 校定正文统一通行字</label>
+          <button id="genBtn" class="btn primary" type="button">重新生成</button>
+          <button id="copyRecordBtn" class="btn" type="button">复制校勘记</button>
+          <button id="dlRecordBtn" class="btn" type="button">下载 .md</button>
+          <button id="copyTextBtn" class="btn" type="button">复制校定正文</button>
+          <button id="dlTextBtn" class="btn" type="button">下载 .txt</button>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="record" type="button" role="tab">校勘记</button>
+        <button class="tab" data-tab="text" type="button" role="tab">校定正文</button>
+        <span class="gen-status" id="genStatus"></span>
+      </div>
+      <pre class="record-view" id="recordView"></pre>
+      <pre class="record-view" id="textView" hidden></pre>
+    </section>
+
+    <!-- ============ 归并台账 ============ -->
+    <section class="panel ledger-panel">
+      <div class="panel-head">
+        <h2>附：归并台账 <span class="hint">（异体字 · 避讳缺笔改字 · 繁简字形，均不出校）</span></h2>
+        <span class="ledger-total" id="ledgerTotal"></span>
+      </div>
+      <div class="ledger-sections" id="ledgerBox"></div>
+    </section>
+  </section>
+
+  <footer class="foot">
+    古籍对勘工作台 · Python 标准库后端 + 原生 JavaScript · 录文仅在本机处理，不上传任何外部服务
+  </footer>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
